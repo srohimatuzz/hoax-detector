@@ -1,0 +1,7 @@
+body{ font-family: Arial, sans-serif; background:#f7f7f7; }
+.container{ max-width:800px; margin:30px auto; background:#fff; padding:20px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1); }
+textarea{ width:100%; padding:10px; font-size:14px; }
+button{ padding:10px 16px; margin-top:8px; cursor:pointer; }
+#result{ margin-top:12px; padding:10px; background:#eef; border-radius:4px; }
+ul{ list-style:none; padding-left:0; }
+li{ padding:8px 4px; border-bottom:1px solid #eee; }

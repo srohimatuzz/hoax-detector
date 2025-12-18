@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Statistik Deteksi Hoax</title>
+
+  <!-- Bootstrap & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Style -->
+  <style>
+    body {
+      background-color: #eef2f7;
+      font-family: "Poppins", sans-serif;
+      color: #333;
+    }
+
+    /* Navbar */
+    .navbar {
+      background-color: #ffffff !important;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+    .navbar-brand {
+      font-weight: 700;
+      color: #0d6efd !important;
+      letter-spacing: 0.5px;
+    }
+    .nav-link {
+      color: #555 !important;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      margin-right: 15px;
+    }
+    .nav-link:hover {
+      color: #0d6efd !important;
+    }
+    .active-link {
+      color: #0d6efd !important;
+      font-weight: 600;
+      border-bottom: 2px solid #0d6efd;
+      padding-bottom: 4px;
+    }
+
+    /* Container & Cards */
+    .container {
+      max-width: 1100px;
+      margin-top: 50px;
+      margin-bottom: 60px;
+    }
+    .card {
+      border: none;
+      border-radius: 20px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+    }
+    h2 {
+      font-weight: 700;
+      color: #2c3e50;
+      text-align: center;
+      margin-bottom: 35px;
+    }
+
+    /* Statistic Cards */
+    .stat-card {
+      text-align: center;
+      padding: 25px;
+      transition: transform 0.3s ease;
+    }
+    .stat-card:hover {
+      transform: translateY(-5px);
+    }
+    .stat-title {
+      font-size: 15px;
+      color: #6c757d;
+    }
+    .stat-value {
+      font-size: 32px;
+      font-weight: 700;
+      margin-top: 8px;
+    }
+
+    /* Chart Container */
+    .chart-container {
+      background-color: #fff;
+      border-radius: 20px;
+      padding: 25px 30px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      margin-bottom: 30px;
+    }
+    canvas {
+      max-height: 320px;
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 15px;
+      background: #fff;
+      color: #888;
+      font-size: 14px;
+      box-shadow: 0 -1px 6px rgba(0, 0, 0, 0.05);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-light fixed-top">
+    <div class="container">
+      <a class="navbar-brand" href="/">
+        <i class="bi bi-shield-check"></i> Hoax Detector
+      </a>
+      <div class="d-flex">
+        <a href="/" class="nav-link">Dashboard</a>
+        <a href="/check" class="nav-link">Cek Berita</a>
+        <a href="/statistik" class="nav-link active-link">Statistik</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Content -->
+  <div class="container mt-5 pt-4">
+    <h2>📊 Statistik Deteksi Hoax</h2>
+
+    <!-- Stat Cards -->
+    <div class="row g-4 mb-4">
+      <div class="col-md-4">
+        <div class="card stat-card bg-white">
+          <div class="stat-title">Total Pemeriksaan</div>
+          <div class="stat-value text-primary" id="totalAll">0</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card stat-card bg-success text-white">
+          <div class="stat-title">Total Valid</div>
+          <div class="stat-value" id="totalValid">0</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card stat-card bg-danger text-white">
+          <div class="stat-title">Total Hoax</div>
+          <div class="stat-value" id="totalHoax">0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Donut Chart -->
+    <div class="chart-container">
+      <h6 class="text-center fw-semibold mb-3 text-secondary">Distribusi Valid vs Hoax</h6>
+      <canvas id="donutChart"></canvas>
+    </div>
+
+    <!-- Line Chart -->
+    <div class="chart-container">
+      <h6 class="text-center fw-semibold mb-3 text-secondary">Tren Deteksi Harian (7 Hari Terakhir)</h6>
+      <canvas id="lineChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <p>© 2025 Hoax Detector — Dibuat dengan ❤️ oleh Nabawi</p>
+  </footer>
+
+  <!-- Script -->
+  <script>
+    let donutChart, lineChart;
+
+    async function loadStatistik() {
+      try {
+        const res = await fetch("/history");
+        const data = await res.json();
+        updateStatistik(data);
+      } catch (err) {
+        console.error("❌ Gagal memuat data statistik:", err);
+      }
+    }
+
+    function updateStatistik(data) {
+      if (!Array.isArray(data) || data.length === 0) {
+        console.warn("⚠️ Tidak ada data untuk ditampilkan.");
+        return;
+      }
+
+      const valid = data.filter(d => d.label === "valid").length;
+      const hoax = data.filter(d => d.label === "hoax").length;
+      const total = data.length;
+
+      document.getElementById("totalAll").textContent = total;
+      document.getElementById("totalValid").textContent = valid;
+      document.getElementById("totalHoax").textContent = hoax;
+
+      // Donut Chart
+      const ctxDonut = document.getElementById("donutChart").getContext("2d");
+      if (donutChart) donutChart.destroy();
+      donutChart = new Chart(ctxDonut, {
+        type: "doughnut",
+        data: {
+          labels: ["Valid", "Hoax"],
+          datasets: [{
+            data: [valid, hoax],
+            backgroundColor: ["#198754", "#dc3545"],
+            borderWidth: 2
+          }]
+        },
+        options: {
+          plugins: { legend: { position: "bottom" } }
+        }
+      });
+
+      // Line Chart
+      const dates = [...new Set(data.map(d => d.created_at.slice(0, 10)))].sort().slice(-7);
+      const validPerDay = dates.map(date => data.filter(d => d.label === "valid" && d.created_at.startsWith(date)).length);
+      const hoaxPerDay = dates.map(date => data.filter(d => d.label === "hoax" && d.created_at.startsWith(date)).length);
+
+      const ctxLine = document.getElementById("lineChart").getContext("2d");
+      if (lineChart) lineChart.destroy();
+      lineChart = new Chart(ctxLine, {
+        type: "line",
+        data: {
+          labels: dates,
+          datasets: [
+            { label: "Valid", data: validPerDay, borderColor: "#198754", backgroundColor: "rgba(25,135,84,0.2)", tension: 0.3, fill: true },
+            { label: "Hoax", data: hoaxPerDay, borderColor: "#dc3545", backgroundColor: "rgba(220,53,69,0.2)", tension: 0.3, fill: true }
+          ]
+        },
+        options: {
+          plugins: { legend: { position: "bottom" } },
+          responsive: true,
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+      });
+    }
+
+    loadStatistik();
+    setInterval(loadStatistik, 10000);
+  </script>
+</body>
+</html>
